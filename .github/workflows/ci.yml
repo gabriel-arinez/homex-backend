@@ -311,7 +311,7 @@ jobs:
           repository: gabriel-arinez/homex-frontend
           # Consumidor final con estados de proforma, visor de documento y catálogo sincronizado.
           # Mantener reproducibilidad de la prueba F09.
-          ref: ${{ inputs.integration_peer_ref || '08ec8554491a2160a44a83882487fa80f06211ff' }}
+          ref: ${{ inputs.integration_peer_ref || '2dd0c7c198a998ebc23fdfce6005b4b648b91d1c' }}
           path: frontend
       - name: Record exact backend and frontend revisions
         run: |
