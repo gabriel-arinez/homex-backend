@@ -27,14 +27,14 @@ from django.db import connection  # noqa: E402
 
 from apps.capturas.models import Captura, RevisionAsistida  # noqa: E402
 
-WHEEL = PROJECT / "vendor/homex_nlp-0.1.33-py3-none-any.whl"
-WHEEL_SHA256 = "9253928f7d22c29388b7cb8b5187ec0e08648f2e4a40e9be62d497af101c508f"
+WHEEL = PROJECT / "vendor/homex_nlp-0.1.34-py3-none-any.whl"
+WHEEL_SHA256 = "0d9f11b55ed695c78c324cd042b06b937bfffe240a93e4796eaf270d2ca631bd"
 
 
 def verify_nlp_artifact():
     """Bind reported identity to ordinary installed files, not just a wheel filename."""
     installed = distribution("homex-nlp")
-    assert installed.version == homex_nlp.__version__ == "0.1.33", "NLP version mismatch."
+    assert installed.version == homex_nlp.__version__ == "0.1.34", "NLP version mismatch."
     assert sha256(WHEEL.read_bytes()).hexdigest() == WHEEL_SHA256, "NLP wheel hash mismatch."
     files = {str(file) for file in installed.files or ()}
     assert files, "Installed NLP distribution has no file manifest."

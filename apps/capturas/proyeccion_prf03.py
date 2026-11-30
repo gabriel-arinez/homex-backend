@@ -18,16 +18,28 @@ def proyectar(raw):
     item = resultado.item_proposal
     if resultado.status != "REQUIRES_REVIEW" or item is None or not item.name:
         return None
+    espesores_cubiertos = {eid for m in item.thicknesses for eid in m.evidence_ids}
     espesores_pendientes = []
     for c in resultado.candidates:
-        if c.label != "ESPESOR" or c.candidate_id not in item.unresolved:
+        if (
+            c.label != "ESPESOR"
+            or c.candidate_id not in item.unresolved
+            or c.candidate_id in espesores_cubiertos
+        ):
             continue
         value = c.normalized_value
-        if not isinstance(value, list) or len(value) != 2:
+        if isinstance(value, dict):
+            raw_val, raw_unit = value.get("value"), value.get("unit")
+        elif isinstance(value, list) and len(value) == 2:
+            raw_val, raw_unit = value[0], value[1]
+        else:
             continue
         try:
             measure = Measurement(
-                value=value[0], unit=value[1], original_text=c.text, evidence_ids=[c.candidate_id]
+                value=str(raw_val),
+                unit=raw_unit,
+                original_text=c.text,
+                evidence_ids=[c.candidate_id],
             )
         except ValueError:
             continue
@@ -284,6 +296,7 @@ def proyectar(raw):
     if dimensiones:
         generales["dimensiones"] = dimensiones
     for medida in [*item.thicknesses, *espesores_pendientes]:
+        evidencias_medida = list(medida.evidence_ids)
         if inferred_measurement(medida):
             shared_unit = any(
                 ref in evidence
@@ -291,6 +304,34 @@ def proyectar(raw):
                 and evidence[ref].normalized_value.get("unit_basis") == "shared_enumeration"
                 for ref in medida.evidence_ids
             )
+            if medida.component_ref in componentes and not shared_unit:
+                comp = componentes[medida.component_ref]
+                pendientes.append(
+                    {
+                        "codigo": "ESPESOR_SIN_COMPONENTE",
+                        "ruta": f"{medida.component_ref}.espesor",
+                        "mensaje": (
+                            f"¿El {comp['nombre']} tiene "
+                            f"{suggested_measurement(medida)} de espesor?"
+                        ),
+                        "evidencias": evidencias_medida,
+                        "fragmento": medida.original_text,
+                        "destino": {"componente_uid": comp["uid"], "campo": "espesor"},
+                        "propuesta": {
+                            "valor": str(medida.value),
+                            "unidad": medida.unit,
+                            "procedencia": "inferida",
+                        },
+                        "acciones": ["confirmar", "corregir", "descartar"],
+                        "resolucion": {
+                            "tipo": "COMPONENTE",
+                            "uid": comp["uid"],
+                            "campo": "espesor",
+                            "valor": suggested_measurement(medida),
+                        },
+                    }
+                )
+                continue
             unit_basis = (
                 "Unidad compartida por enumeración"
                 if shared_unit
@@ -311,6 +352,14 @@ def proyectar(raw):
                             and not inferred_measurement(other)
                         )
                     ),
+                    "evidencias": evidencias_medida,
+                    "fragmento": medida.original_text,
+                    "propuesta": {
+                        "valor": str(medida.value),
+                        "unidad": medida.unit,
+                        "procedencia": "compartida" if shared_unit else "inferida",
+                    },
+                    "acciones": ["asignar", "corregir", "descartar"],
                     "resolucion": {
                         "tipo": "ESPESOR_SIN_COMPONENTE",
                         "valor": suggested_measurement(medida),
@@ -326,17 +375,43 @@ def proyectar(raw):
                 medida.component_ref,
             )
             continue
+        if (
+            medida.component_ref is None
+            and medida.unit
+            and any(
+                ref in evidence and evidence[ref].decision == "ACCEPTED"
+                for ref in medida.evidence_ids
+            )
+        ):
+            registrar(
+                generales,
+                "espesor",
+                f"{medida.value} {medida.unit}",
+                "general",
+            )
+            continue
 
         aviso = {
             "codigo": "ESPESOR_SIN_COMPONENTE",
             "ruta": "especificacion.datos_tecnicos.componentes",
             "mensaje": (
-                f"El espesor {medida.original_text} no tiene una pieza "
-                "identificada de forma confiable. Revise su asociación "
-                "antes de confirmar el mueble."
+                f"Se detectaron {medida.value} {medida.unit} de espesor. "
+                "Indica a qué parte corresponden."
+                if medida.unit
+                else f"El espesor {medida.original_text} requiere identificar su pieza y unidad."
             ),
+            "evidencias": evidencias_medida,
+            "fragmento": medida.original_text,
+            "acciones": ["asignar", "corregir", "descartar"]
+            if medida.unit
+            else ["corregir", "descartar"],
         }
         if medida.unit:
+            aviso["propuesta"] = {
+                "valor": str(medida.value),
+                "unidad": medida.unit,
+                "procedencia": "explicita",
+            }
             aviso["resolucion"] = {
                 "tipo": "ESPESOR_SIN_COMPONENTE",
                 "valor": f"{medida.value} {medida.unit}",
@@ -409,6 +484,8 @@ def proyectar(raw):
     }
     for candidate in resultado.candidates:
         if candidate.label not in review_codes or candidate.decision == "REJECTED":
+            continue
+        if candidate.label in {"SELECCION_COLOR", "GEOMETRIA"} and candidate.decision == "ACCEPTED":
             continue
         value = candidate.normalized_value
         if candidate.label == "RECUPERACION_LEXICA":
@@ -672,6 +749,8 @@ def proyectar(raw):
             if accesorio.quantity is not None
             else accesorio.name
         )
+        if getattr(accesorio, "thickness", None) is not None and accesorio.thickness.unit:
+            valor = f"{valor} de {accesorio.thickness.value} {accesorio.thickness.unit}"
         if not accesorio.component_ref:
             accesorios_globales.append(valor)
         elif accesorio.component_ref in componentes:
@@ -796,10 +875,78 @@ def proyectar(raw):
         and c.decision == "ACCEPTED"
         and isinstance(c.normalized_value, str)
     ]
+
+    def _infer_section(ruta, resolucion):
+        tipo_res = (resolucion or {}).get("tipo")
+        if (
+            tipo_res in {"COMPONENTE", "ESPESOR_SIN_COMPONENTE"}
+            or "componentes" in ruta
+            or ".espesor" in ruta
+        ):
+            return "estructura"
+        if "accesorios" in ruta:
+            return "accesorios"
+        if "precio" in ruta or "comercial." in ruta:
+            return "precio"
+        if "imagenes" in ruta:
+            return "imagenes"
+        return "general"
+
+    def _dedup_pendientes(items):
+        seen = set()
+        normalized = []
+        for idx, p in enumerate(items, start=1):
+            res = p.get("resolucion") or {}
+            destino = p.get("destino")
+            if destino is None and res.get("uid"):
+                destino = {"componente_uid": res["uid"], "campo": res.get("campo")}
+            elif destino is None and res.get("clave"):
+                destino = {"clave": res["clave"]}
+            evidencias = list(p.get("evidencias") or [])
+            key = (
+                p.get("codigo"),
+                p.get("ruta", ""),
+                tuple(sorted((destino or {}).items())),
+                tuple(evidencias),
+            )
+            if evidencias and key in seen:
+                continue
+            seen.add(key)
+            codigo = p.get("codigo", "PENDIENTE")
+            seccion = p.get("seccion") or _infer_section(p.get("ruta", ""), res)
+            gravedad = p.get("gravedad") or "REVIEW"
+            bloqueante = p.get("bloqueante") if "bloqueante" in p else gravedad != "INFO"
+            acciones = p.get("acciones") or (
+                ["asignar", "corregir", "descartar"]
+                if res.get("tipo") == "ESPESOR_SIN_COMPONENTE"
+                else ["confirmar", "corregir", "descartar"]
+            )
+            enriched = {
+                **p,
+                "id": p.get("id") or f"pending-{codigo.lower()}-{idx:02d}",
+                "seccion": seccion,
+                "gravedad": gravedad,
+                "bloqueante": bloqueante,
+                "evidencias": evidencias,
+                "acciones": acciones,
+            }
+            if destino is not None and "destino" not in enriched:
+                enriched["destino"] = destino
+            normalized.append(enriched)
+        return normalized
+
+    nombre_comercial = item.name
+    if item.quantity and item.quantity > 1:
+        singular = re.sub(r"^([a-záéíóúñ]+)s\b", r"\1", nombre_comercial, count=1, flags=re.I)
+        if singular:
+            nombre_comercial = singular[0].upper() + singular[1:]
+    elif nombre_comercial:
+        nombre_comercial = nombre_comercial[0].upper() + nombre_comercial[1:]
+
     return {
         "version_proyeccion": VERSION_PROYECCION,
         "comercial": {
-            "nombre": item.name,
+            "nombre": nombre_comercial,
             "cantidad": item.quantity,
             "unidad_codigo": unidades[0].normalized_value if len(unidades) == 1 else None,
             "precio_unitario": precio_unitario,
@@ -810,5 +957,5 @@ def proyectar(raw):
             "datos_tecnicos": datos,
             "observaciones": item.observations,
         },
-        "pendientes": pendientes,
+        "pendientes": _dedup_pendientes(pendientes),
     }

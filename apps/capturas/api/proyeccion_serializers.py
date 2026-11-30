@@ -22,10 +22,22 @@ class ResolucionPendienteSerializer(serializers.Serializer):
 
 
 class PendienteAsistidaSerializer(serializers.Serializer):
+    id = serializers.CharField(required=False)
     resolucion = ResolucionPendienteSerializer(required=False, allow_null=True)
     codigo = serializers.CharField()
+    seccion = serializers.ChoiceField(
+        choices=["general", "estructura", "accesorios", "imagenes", "precio", "revisar"],
+        required=False,
+    )
+    gravedad = serializers.ChoiceField(choices=["INFO", "REVIEW", "ERROR"], required=False)
+    bloqueante = serializers.BooleanField(required=False)
     ruta = serializers.CharField(allow_blank=True)
     mensaje = serializers.CharField()
+    evidencias = serializers.ListField(child=serializers.CharField(), required=False)
+    fragmento = serializers.CharField(required=False, allow_null=True)
+    destino = serializers.JSONField(required=False, allow_null=True)
+    propuesta = serializers.JSONField(required=False, allow_null=True)
+    acciones = serializers.ListField(child=serializers.CharField(), required=False)
     total_negociado = serializers.DecimalField(max_digits=14, decimal_places=2, required=False)
     moneda_codigo = serializers.ChoiceField(choices=["BOB", "USD"], required=False)
 
