@@ -106,7 +106,7 @@ def test_new_decisions_use_trusted_original_final_and_evidence(case):
         "decision_id": "price-correction-1",
         "review_id": f"pending:{i}",
         "field": "precio_unitario",
-        "evidence_ids": [],
+        "evidence_ids": audit["pendientes_originales"][i].get("evidencias", []),
         "estado": "corregido",
         "valor_original": None,
         "valor_final": "2500.00",

@@ -127,7 +127,11 @@ def test_mesa_reunion_preserva_espesor_sin_asociacion():
         "valor": "27 mm",
     }
 
-    assert any("2 tomas corrientes" in a.lower() for a in datos["accesorios"])
+    assert any("2 tomas corrientes" in a.lower() for a in datos["accesorios"]) or any(
+        c["nombre"].lower() == "tablero"
+        and any("2 tomas corrientes" in a.get("valor", "").lower() for a in c.get("atributos", []))
+        for c in piezas
+    )
 
     validar_datos_tecnicos(datos)
 

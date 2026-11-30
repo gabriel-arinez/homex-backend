@@ -66,7 +66,7 @@ def test_saved_confirmation_is_bound_to_server_suggestion(intake, original, fina
                         "decision_id": str(uuid4()),
                         "review_id": f"pending:{index}",
                         "field": "precio_unitario",
-                        "evidence_ids": [],
+                        "evidence_ids": proposal["pendientes"][index].get("evidencias", []),
                         "estado": state,
                         "valor_original": original,
                         "valor_final": final,
