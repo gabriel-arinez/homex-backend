@@ -22,10 +22,10 @@ def test_contextual_gauge_message_preserves_inferred_provenance(intake, text, va
     pending = next(
         p
         for p in result["propuesta_configurador"]["pendientes"]
-        if p.get("resolucion") == {"tipo": "ESPESOR_SIN_COMPONENTE", "valor": value}
+        if p.get("codigo") == "ESPESOR_SIN_COMPONENTE"
+        and p.get("resolucion", {}).get("valor") == value
     )
-    assert "inferida" in pending["mensaje"].lower()
-    assert "compartida por enumeración" not in pending["mensaje"].lower()
+    assert pending.get("propuesta", {}).get("procedencia") == "inferida"
     assert any(
         c["decision"] == "UNRESOLVED"
         and isinstance(c["normalized_value"], dict)

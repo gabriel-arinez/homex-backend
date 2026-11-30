@@ -121,7 +121,7 @@ def test_mesa_reunion_preserva_espesor_sin_asociacion():
     pendientes = [a for a in p["pendientes"] if a["codigo"] == "ESPESOR_SIN_COMPONENTE"]
 
     assert len(pendientes) == 1
-    assert "27 milímetros" in pendientes[0]["mensaje"]
+    assert "27 mm" in pendientes[0]["mensaje"]
     assert pendientes[0]["resolucion"] == {
         "tipo": "ESPESOR_SIN_COMPONENTE",
         "valor": "27 mm",

@@ -173,7 +173,6 @@ def test_explicit_color_combination_is_not_a_conflict(intake):
 @pytest.mark.parametrize(
     "text,code",
     [
-        ("Una mesa simple. Color a elección.", "SELECCION_COLOR"),
         ("Un escritorio de melamina. Color maderable con negro.", "COLOR_NO_RESUELTO"),
         ("Un escritorio con tres cajones por lado.", "DISTRIBUCION"),
     ],

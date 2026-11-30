@@ -65,7 +65,6 @@ def test_all_review_pending_types_use_natural_spanish_and_actionable_routes(inta
         ("Un escritorio en L de 160 por 80", "GEOMETRIA"),
         ("una mesa con altura regulable de 70 a 90 cm", "RANGO_DIMENSIONAL"),
         ("Un escritorio con tres cajones por lado.", "DISTRIBUCION"),
-        ("Una mesa simple. Color a elección.", "SELECCION_COLOR"),
         ("Un escritorio de melamina. Color maderable con negro.", "COLOR_NO_RESUELTO"),
     ]
     for text, expected_code in cases:

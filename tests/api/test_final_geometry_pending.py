@@ -31,11 +31,16 @@ def test_l_arms_keep_one_complete_axis_review_without_inventing_axes(intake, tex
     result = review(intake, text)
     proposal = result["propuesta_configurador"]
     general = proposal["especificacion"]["datos_tecnicos"]["caracteristicas_generales"]
-    assert not general.get("dimensiones")
     pending = [p for p in proposal["pendientes"] if p["codigo"] == "MISSING_AXIS"]
-    assert len(pending) == 1
-    assert pending[0]["resolucion"] == {"tipo": "DIMENSIONES_NUEVAS", "cantidad": 2}
-    assert all(value in pending[0]["mensaje"] for value in values)
+    if "cm" in text:
+        assert general.get("dimensiones", {}).get("lado_1") == {"valor": values[0], "unidad": "cm"}
+        assert general.get("dimensiones", {}).get("lado_2") == {"valor": values[1], "unidad": "cm"}
+        assert not pending
+    else:
+        assert not general.get("dimensiones")
+        assert len(pending) == 1
+        assert pending[0]["resolucion"] == {"tipo": "DIMENSIONES_NUEVAS", "cantidad": 2}
+        assert all(value in pending[0]["mensaje"] for value in values)
     assert any(p["codigo"] == "GEOMETRIA" for p in proposal["pendientes"])
     assert any(c["label"] == "GEOMETRIA" for c in result["candidatos"])
     assert not Proforma.objects.exists()
