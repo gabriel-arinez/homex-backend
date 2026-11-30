@@ -10,11 +10,10 @@ from rest_framework.exceptions import ValidationError
 from apps.capturas.models import Captura, IntentoCaptura
 from apps.capturas.proyeccion_prf03 import proyectar
 from apps.capturas.revision_voz import validar_revision_voz
-from apps.proformas.models import DetalleProforma, Proforma
-from tests.factories import cliente, usuario, valor
+from tests.factories import vendedor
 
 
-def _create_capture_and_proforma(actor, text: str, session_id: str = "sess-residual-1"):
+def _create_capture(actor, text: str, session_id: str = "sess-residual-1"):
     res = RulesEngine().extract(
         ExtractionRequest(request_id="req-residual", text=text, currency_context="BOB")
     )
@@ -36,31 +35,19 @@ def _create_capture_and_proforma(actor, text: str, session_id: str = "sess-resid
         resultado_raw=raw,
         proyeccion_configurador=proj,
     )
-
-    c = cliente()
-    moneda = valor("MONEDA", "BOB")
-    estado = valor("ESTADO_PROFORMA", "BORRADOR")
-    proforma = Proforma.objects.create(
-        cliente=c,
-        vendedor=actor,
-        moneda=moneda,
-        estado=estado,
-        subtotal="46000.00",
-        total="46000.00",
-    )
-    return capture, proj, proforma
+    return capture, proj
 
 
 @pytest.mark.django_db
-def test_direct_component_thickness_confirmation_and_evidence_validation():
-    actor = usuario("vendedor-residual")
+def test_direct_component_thickness_confirmation_and_evidence_validation(django_user_model):
+    actor = vendedor(django_user_model.objects.create_user(username="vendedor-residual"))
     text = (
         "Diez escritorios en ele, de un metro sesenta por un metro sesenta de largo, "
         "sesenta centímetros de profundidad y dos metros de alto. Melamina de quince milímetros, "
         "mesón engrosado a treinta y tapacantos de PVC. Color a elección. "
         "Precio unitario de cuatro mil seiscientos bolivianos."
     )
-    capture, proj, proforma = _create_capture_and_proforma(actor, text)
+    capture, proj = _create_capture(actor, text)
     pends = proj["pendientes"]
     meson_idx = next(
         i
@@ -76,15 +63,6 @@ def test_direct_component_thickness_confirmation_and_evidence_validation():
     for comp in datos["componentes"]:
         if comp["uid"] == meson_uid:
             comp["espesor"] = "30 mm"
-
-    detalle = DetalleProforma.objects.create(
-        proforma=proforma,
-        nombre=proj["comercial"]["nombre"],
-        cantidad=10,
-        precio_unitario="4600.00",
-        subtotal="46000.00",
-        datos_tecnicos=datos,
-    )
 
     valid_snapshot = {
         "captura_asistida_id": capture.pk,
@@ -110,11 +88,10 @@ def test_direct_component_thickness_confirmation_and_evidence_validation():
         ],
     }
 
-    # Valid confirmation with real evidence_ids succeeds
     saved = validar_revision_voz(
         actor=actor,
         mode="ASISTIDA_CREACION_MUEBLE",
-        detalle=detalle,
+        final=datos,
         incoming=[valid_snapshot],
         previous=[],
         session=capture.sesion_borrador,
@@ -129,7 +106,7 @@ def test_direct_component_thickness_confirmation_and_evidence_validation():
         validar_revision_voz(
             actor=actor,
             mode="ASISTIDA_CREACION_MUEBLE",
-            detalle=detalle,
+            final=datos,
             incoming=[missing_ev],
             previous=[],
             session=capture.sesion_borrador,
@@ -142,23 +119,21 @@ def test_direct_component_thickness_confirmation_and_evidence_validation():
         validar_revision_voz(
             actor=actor,
             mode="ASISTIDA_CREACION_MUEBLE",
-            detalle=detalle,
+            final=datos,
             incoming=[wrong_ev],
             previous=[],
             session=capture.sesion_borrador,
         )
 
-    # Cross-capture evidence / capture mismatch must be rejected
-    other_capture, _, _ = _create_capture_and_proforma(
-        actor, "Una mesa de madera.", session_id="sess-2"
-    )
+    # Cross-capture mismatch must be rejected
+    other_capture, _ = _create_capture(actor, "Una mesa de madera.", session_id="sess-2")
     cross_cap = deepcopy(valid_snapshot)
     cross_cap["captura_asistida_id"] = other_capture.pk
     with pytest.raises(ValidationError):
         validar_revision_voz(
             actor=actor,
             mode="ASISTIDA_CREACION_MUEBLE",
-            detalle=detalle,
+            final=datos,
             incoming=[cross_cap],
             previous=[],
             session=capture.sesion_borrador,
