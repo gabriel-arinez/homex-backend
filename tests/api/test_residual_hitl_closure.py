@@ -36,6 +36,7 @@ def _create_capture(actor, text: str, session_id=None):
         captura=capture,
         numero_intento=1,
         estado="FINALIZADO",
+        inicio_at=timezone.now(),
         resultado_raw=raw,
         proyeccion_configurador=proj,
     )
