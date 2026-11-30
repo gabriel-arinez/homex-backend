@@ -67,7 +67,17 @@ def _positive(value):
 
 def _component_axis_complete(value, axis):
     """Validate an optional inferred-axis marker without forcing its suggested value."""
-    if axis not in {"ancho", "alto", "largo", "profundidad", "diametro"}:
+    if axis not in {
+        "ancho",
+        "alto",
+        "largo",
+        "profundidad",
+        "diametro",
+        "lado_1",
+        "lado_2",
+        "altura_total",
+        "ancho_meson",
+    }:
         return False
     if not isinstance(value, str):
         return False
@@ -89,7 +99,17 @@ def _value(data, field):
     dimensions = general.get("dimensiones", data.get("dimensiones", {}))
     if field.startswith("dimensiones."):
         return dimensions.get(field.split(".", 1)[1])
-    if field in {"ancho", "alto", "largo", "profundidad", "diametro"}:
+    if field in {
+        "ancho",
+        "alto",
+        "largo",
+        "profundidad",
+        "diametro",
+        "lado_1",
+        "lado_2",
+        "altura_total",
+        "ancho_meson",
+    }:
         return dimensions.get(field)
     if field == "dimensiones":
         return dimensions
