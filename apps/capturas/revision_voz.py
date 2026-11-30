@@ -289,6 +289,9 @@ def validar_revision_voz(
             original["tipo_mueble"] = projection.get("especificacion", {}).get("tipo_mueble")
             original["observaciones"] = projection.get("especificacion", {}).get("observaciones")
             reviews = {f"pending:{i}": p for i, p in enumerate(pending)}
+            for p in pending:
+                if isinstance(p.get("id"), str) and p["id"]:
+                    reviews[p["id"]] = p
         else:
             if not raw.get("fields"):
                 _error("La captura no tiene una propuesta revisable.")
@@ -354,13 +357,19 @@ def validar_revision_voz(
                     ):
                         _error("El descarte requiere una acción y un motivo explícitos.")
                 else:
-                    if (pending[index].get("resolucion") or {}).get(
-                        "tipo"
-                    ) != "ESPESOR_SIN_COMPONENTE":
+                    resolucion = pending[index].get("resolucion") or {}
+                    tipo_res = resolucion.get("tipo")
+                    if tipo_res not in {"ESPESOR_SIN_COMPONENTE", "COMPONENTE"} or (
+                        tipo_res == "COMPONENTE" and resolucion.get("campo") != "espesor"
+                    ):
                         _error("La asignación no corresponde a un espesor pendiente.")
+                    if tipo_res == "COMPONENTE" and action.get("componente_uid") != resolucion.get(
+                        "uid"
+                    ):
+                        _error("El componente confirmado no coincide con la observación.")
                     field = f"componentes.{action.get('componente_uid')}.espesor"
                     actual = _value(final, field)
-                    original_thickness = pending[index]["resolucion"].get("valor")
+                    original_thickness = resolucion.get("valor")
                     if _thickness(actual) is None:
                         _error("El componente resuelto debe contener un espesor válido.")
                     if not _same_thickness(actual, original_thickness) and not any(
@@ -423,7 +432,10 @@ def validar_revision_voz(
             if event["field"] != expected_field:
                 _error("El campo no corresponde a la observación.")
             evidence = (
-                [e["evidence_id"] for e in review.get("evidencias", [])]
+                [
+                    e if isinstance(e, str) else e["evidence_id"]
+                    for e in review.get("evidencias", [])
+                ]
                 if mode == "ASISTIDA_CREACION_MUEBLE"
                 else review.get("evidence_ids", [])
             )
@@ -433,9 +445,15 @@ def validar_revision_voz(
                 _error("Los identificadores de evidencia deben ser texto.")
             if set(event["evidence_ids"]) != set(evidence):
                 _error("Las evidencias no corresponden a la observación.")
+            resolucion_review = review.get("resolucion") or {}
+            is_suggested_thickness = resolucion_review.get("tipo") == "ESPESOR_SIN_COMPONENTE" or (
+                resolucion_review.get("tipo") == "COMPONENTE"
+                and resolucion_review.get("campo") == "espesor"
+                and resolucion_review.get("valor") is not None
+            )
             original_value = (
-                (review.get("resolucion") or {}).get("valor")
-                if (review.get("resolucion") or {}).get("tipo") == "ESPESOR_SIN_COMPONENTE"
+                resolucion_review.get("valor")
+                if is_suggested_thickness
                 else _value(original, event["field"])
             )
             if not _same(event["valor_original"], original_value):
@@ -505,6 +523,23 @@ def validar_revision_voz(
                         for value in values
                     ):
                         _error("La medida resuelta requiere valor positivo y unidad válida.")
+                    if (review.get("resolucion") or {}).get("tipo") == "DIMENSIONES_NUEVAS":
+                        required_count = (review.get("resolucion") or {}).get("cantidad") or 1
+                        orig_dims = (
+                            event["valor_original"]
+                            if isinstance(event["valor_original"], dict)
+                            else {}
+                        )
+                        changed_count = sum(
+                            1
+                            for k, v in actual.items()
+                            if isinstance(v, dict) and not _same(orig_dims.get(k), v)
+                        )
+                        if changed_count < required_count:
+                            _error(
+                                "La observación dimensional requiere completar "
+                                "las medidas pendientes."
+                            )
                 resolution = review.get("resolucion") or {}
                 if (
                     resolution.get("tipo") == "COMPONENTE"
@@ -513,9 +548,11 @@ def validar_revision_voz(
                     and not _component_axis_complete(actual, resolution["valor"])
                 ):
                     _error("La medida del eje pendiente requiere valor positivo y unidad válida.")
-                thickness_review = (review.get("resolucion") or {}).get(
-                    "tipo"
-                ) == "ESPESOR_SIN_COMPONENTE"
+                thickness_review = resolution.get("tipo") == "ESPESOR_SIN_COMPONENTE" or (
+                    resolution.get("tipo") == "COMPONENTE"
+                    and resolution.get("campo") == "espesor"
+                    and resolution.get("valor") is not None
+                )
                 if thickness_review and _thickness(actual) is None:
                     _error("El espesor corregido debe ser una medida positiva válida.")
                 equal = _same_thickness if thickness_review else _same

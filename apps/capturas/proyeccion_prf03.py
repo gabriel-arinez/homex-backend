@@ -1,5 +1,6 @@
 """Proyección única de evidencia NLP a un borrador PRF-03, nunca escritura comercial."""
 
+import json
 import re
 from decimal import Decimal
 from uuid import NAMESPACE_URL, uuid5
@@ -894,15 +895,16 @@ def proyectar(raw):
 
     def _dedup_pendientes(items):
         seen = set()
+        used_ids = set()
         normalized = []
-        for idx, p in enumerate(items, start=1):
+        for p in items:
             res = p.get("resolucion") or {}
             destino = p.get("destino")
             if destino is None and res.get("uid"):
                 destino = {"componente_uid": res["uid"], "campo": res.get("campo")}
             elif destino is None and res.get("clave"):
                 destino = {"clave": res["clave"]}
-            evidencias = list(p.get("evidencias") or [])
+            evidencias = sorted(set(p.get("evidencias") or []))
             key = (
                 p.get("codigo"),
                 p.get("ruta", ""),
@@ -921,9 +923,28 @@ def proyectar(raw):
                 if res.get("tipo") == "ESPESOR_SIN_COMPONENTE"
                 else ["confirmar", "corregir", "descartar"]
             )
+            semantic_seed = json.dumps(
+                {
+                    "codigo": codigo,
+                    "ruta": p.get("ruta", ""),
+                    "destino": destino or {},
+                    "evidencias": evidencias,
+                    "tipo": res.get("tipo"),
+                    "valor": res.get("valor"),
+                },
+                sort_keys=True,
+                ensure_ascii=False,
+            )
+            base_id = f"pending-{codigo.lower()}-{uuid5(NAMESPACE_URL, semantic_seed).hex[:8]}"
+            stable_id = base_id
+            suffix = 2
+            while stable_id in used_ids:
+                stable_id = f"{base_id}-{suffix}"
+                suffix += 1
+            used_ids.add(stable_id)
             enriched = {
                 **p,
-                "id": p.get("id") or f"pending-{codigo.lower()}-{idx:02d}",
+                "id": p.get("id") or stable_id,
                 "seccion": seccion,
                 "gravedad": gravedad,
                 "bloqueante": bloqueante,
