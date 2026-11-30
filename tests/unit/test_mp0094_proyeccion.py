@@ -18,6 +18,7 @@ def catalogo_estructural():
 def transiciones_pedido():
     return None
 
+
 MP_0094 = (
     "Diez escritorios en ele, de un metro sesenta por un metro sesenta de largo, "
     "sesenta centímetros de profundidad y dos metros de alto. Melamina de quince milímetros, "

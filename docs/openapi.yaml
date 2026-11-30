@@ -5857,6 +5857,16 @@ components:
         * `diaria` - diaria
         * `semanal` - semanal
         * `mensual` - mensual
+    GravedadEnum:
+      enum:
+      - INFO
+      - REVIEW
+      - ERROR
+      type: string
+      description: |-
+        * `INFO` - INFO
+        * `REVIEW` - REVIEW
+        * `ERROR` - ERROR
     HistorialEstadoOrdenTrabajo:
       type: object
       properties:
@@ -7934,16 +7944,39 @@ components:
     PendienteAsistida:
       type: object
       properties:
+        id:
+          type: string
         resolucion:
           allOf:
           - $ref: '#/components/schemas/ResolucionPendiente'
           nullable: true
         codigo:
           type: string
+        seccion:
+          $ref: '#/components/schemas/SeccionEnum'
+        gravedad:
+          $ref: '#/components/schemas/GravedadEnum'
+        bloqueante:
+          type: boolean
         ruta:
           type: string
         mensaje:
           type: string
+        evidencias:
+          type: array
+          items:
+            type: string
+        fragmento:
+          type: string
+          nullable: true
+        destino:
+          nullable: true
+        propuesta:
+          nullable: true
+        acciones:
+          type: array
+          items:
+            type: string
         total_negociado:
           type: string
           format: decimal
@@ -9408,6 +9441,22 @@ components:
       required:
       - moneda
       - pedidos
+    SeccionEnum:
+      enum:
+      - general
+      - estructura
+      - accesorios
+      - imagenes
+      - precio
+      - revisar
+      type: string
+      description: |-
+        * `general` - general
+        * `estructura` - estructura
+        * `accesorios` - accesorios
+        * `imagenes` - imagenes
+        * `precio` - precio
+        * `revisar` - revisar
     SerieMonetariaComercial:
       type: object
       properties:
