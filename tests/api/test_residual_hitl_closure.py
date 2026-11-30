@@ -1,8 +1,10 @@
 """Integration tests for residual HITL closure."""
 
 from copy import deepcopy
+from uuid import uuid4
 
 import pytest
+from django.utils import timezone
 from homex_nlp.contracts import ExtractionRequest
 from homex_nlp.engine import RulesEngine
 from rest_framework.exceptions import ValidationError
@@ -13,7 +15,7 @@ from apps.capturas.revision_voz import validar_revision_voz
 from tests.factories import vendedor
 
 
-def _create_capture(actor, text: str, session_id: str = "sess-residual-1"):
+def _create_capture(actor, text: str, session_id=None):
     res = RulesEngine().extract(
         ExtractionRequest(request_id="req-residual", text=text, currency_context="BOB")
     )
@@ -24,9 +26,11 @@ def _create_capture(actor, text: str, session_id: str = "sess-residual-1"):
         vendedor=actor,
         modo_captura="ASISTIDA_CREACION_MUEBLE",
         estado="COMPLETADA",
-        sesion_borrador=session_id,
+        sesion_borrador=session_id or uuid4(),
+        clave_idempotencia=uuid4(),
+        capturado_at=timezone.now(),
         moneda_contexto_codigo="BOB",
-        texto_original=text,
+        texto_transcrito=text,
     )
     IntentoCaptura.objects.create(
         captura=capture,
@@ -126,7 +130,7 @@ def test_direct_component_thickness_confirmation_and_evidence_validation(django_
         )
 
     # Cross-capture mismatch must be rejected
-    other_capture, _ = _create_capture(actor, "Una mesa de madera.", session_id="sess-2")
+    other_capture, _ = _create_capture(actor, "Una mesa de madera.")
     cross_cap = deepcopy(valid_snapshot)
     cross_cap["captura_asistida_id"] = other_capture.pk
     with pytest.raises(ValidationError):
