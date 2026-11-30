@@ -374,7 +374,7 @@ def validar_revision_voz(
                         _error("El componente resuelto debe contener un espesor válido.")
                     if not _same_thickness(actual, original_thickness) and not any(
                         isinstance(event, dict)
-                        and event.get("review_id") == f"pending:{index}"
+                        and event.get("review_id") in {f"pending:{index}", pending[index].get("id")}
                         and event.get("field") == field
                         and event.get("estado") == "corregido"
                         and _same(event.get("valor_original"), original_thickness)

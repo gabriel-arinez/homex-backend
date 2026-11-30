@@ -91,12 +91,20 @@ def proyectar(raw):
             )
         return msg
 
+    has_ambiguous_price = any(
+        c.label == "PRECIO_AMBIGUO" and c.decision == "UNRESOLVED" for c in resultado.candidates
+    )
     pendientes = [
         {"codigo": w.code, "ruta": w.path, "mensaje": _humanize_warning_message(w)}
         for w in resultado.warnings
         if w.severity != "INFO"
         and w.code not in {"MISSING_UNIT", "MISSING_AXIS"}
         and not (w.code == "UNKNOWN_TERM" and w.path == "/candidates" and has_lexical_recovery)
+        and not (
+            w.code == "REQUIRED_FIELD_MISSING"
+            and w.path == "/item_proposal/price"
+            and has_ambiguous_price
+        )
         # El pendiente de espesor se reconstruye abajo con resolución tipada.
         # No duplicarlo con un aviso genérico que el configurador no puede cerrar.
         and not (
@@ -286,14 +294,22 @@ def proyectar(raw):
                     # Replace scalar root prompts with one complete-chain count.
                     individuales = {id(pendientes_medidas[id(m)]) for m in medidas_cadena}
                     pendientes[:] = [p for p in pendientes if id(p) not in individuales]
-            pendientes.append(
-                {
-                    "codigo": "MISSING_AXIS",
-                    "ruta": "dimensiones",
-                    "mensaje": f"Indique ejes y unidades de {candidato.text}.",
-                    "resolucion": {"tipo": "DIMENSIONES_NUEVAS", "cantidad": cantidad_cadena},
-                }
+            operandos = (
+                candidato.normalized_value.get("operands")
+                if isinstance(candidato.normalized_value, dict)
+                else None
             )
+            pendiente_cadena = {
+                "codigo": "MISSING_AXIS",
+                "ruta": "dimensiones",
+                "mensaje": f"Indique ejes y unidades de {candidato.text}.",
+                "evidencias": [candidato.candidate_id],
+                "fragmento": candidato.text,
+                "resolucion": {"tipo": "DIMENSIONES_NUEVAS", "cantidad": cantidad_cadena},
+            }
+            if operandos:
+                pendiente_cadena["propuesta"] = {"operandos": operandos}
+            pendientes.append(pendiente_cadena)
     if dimensiones:
         generales["dimensiones"] = dimensiones
     for medida in [*item.thicknesses, *espesores_pendientes]:
@@ -486,7 +502,10 @@ def proyectar(raw):
     for candidate in resultado.candidates:
         if candidate.label not in review_codes or candidate.decision == "REJECTED":
             continue
-        if candidate.label in {"SELECCION_COLOR", "GEOMETRIA"} and candidate.decision == "ACCEPTED":
+        if (
+            candidate.label in {"SELECCION_COLOR", "GEOMETRIA", "ESPECIFICACION"}
+            and candidate.decision == "ACCEPTED"
+        ):
             continue
         value = candidate.normalized_value
         if candidate.label == "RECUPERACION_LEXICA":
@@ -802,11 +821,17 @@ def proyectar(raw):
     ]
     tipo = tipos[0].id if len(tipos) == 1 else None
     if tipo is None:
+        product_evidences = [
+            c.candidate_id
+            for c in resultado.candidates
+            if c.label == "PRODUCTO" and c.decision == "ACCEPTED"
+        ]
         pendientes.append(
             {
                 "codigo": "TIPO_NO_RESUELTO",
                 "ruta": "especificacion.tipo_mueble",
                 "mensaje": f"Seleccione el tipo de mueble para {item.name}.",
+                "evidencias": product_evidences,
             }
         )
     precio = item.price
@@ -825,12 +850,20 @@ def proyectar(raw):
         if len(totales) == 1:
             total_explicito = next(iter(totales))
     if total_explicito is not None:
+        total_evidences = list(precio.evidence_ids) if precio else []
+        if not total_evidences:
+            total_evidences = [
+                c.candidate_id
+                for c in resultado.candidates
+                if c.label == "PRECIO_TOTAL" and c.decision == "ACCEPTED"
+            ]
         pendientes.append(
             {
                 "codigo": "TOTAL_NEGOCIADO",
                 "ruta": "comercial.precio_unitario",
                 "total_negociado": total_explicito,
                 "moneda_codigo": precio.currency,
+                "evidencias": total_evidences,
                 "mensaje": (
                     f"Total dictado {total_explicito} {precio.currency}; "
                     "revise su relación con cantidad y precio unitario."
@@ -849,6 +882,8 @@ def proyectar(raw):
             {
                 "codigo": "PRECIO_AMBIGUO",
                 "ruta": "comercial.precio_unitario",
+                "evidencias": [candidate.candidate_id],
+                "fragmento": candidate.text,
                 "mensaje": (
                     f"Importe dictado {candidate.normalized_value}; "
                     + (
@@ -887,7 +922,7 @@ def proyectar(raw):
             return "estructura"
         if "accesorios" in ruta:
             return "accesorios"
-        if "precio" in ruta or "comercial." in ruta:
+        if "price" in ruta or "precio" in ruta or "comercial." in ruta:
             return "precio"
         if "imagenes" in ruta:
             return "imagenes"
