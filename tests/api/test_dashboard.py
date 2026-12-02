@@ -801,7 +801,9 @@ def test_taller_prioridades_resumen_y_calendario_separado():
     cli = cliente_persona(v1)
     c_jefe = _autenticar(jefe)
 
-    with reloj_comercial_simulado(date(2026, 11, 20)):
+    with reloj_comercial_simulado(
+        date(2026, 11, 20), fecha_hora=datetime(2026, 11, 20, 12, 0, tzinfo=TZ_LA_PAZ)
+    ):
         p1 = _crear_proforma_mueble(vendedor=v1, cliente=cli, fecha=date(2026, 11, 15))
         ped1 = aprobar_proforma(proforma_id=p1.id, actor=v1)
         ot1 = OrdenTrabajo.objects.get(pedido=ped1)
