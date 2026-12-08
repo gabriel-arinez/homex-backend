@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import os
 import platform
@@ -14,6 +13,11 @@ import tempfile
 from pathlib import Path
 from time import perf_counter
 from uuid import uuid4
+
+if __package__:
+    from .inventory_inputs import read_manifest, read_references, read_script, select_audio
+else:
+    from inventory_inputs import read_manifest, read_references, read_script, select_audio
 
 MONEDA = "BOB"
 CONTROLS = [
@@ -155,10 +159,15 @@ def load_runtime():
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--manifest", type=Path, required=True, help="CSV with id and ruta_guion")
+    parser.add_argument("--manifest", type=Path, required=True,
+                        help="Comma/semicolon CSV with id; ruta_guion or explicit --references")
     parser.add_argument(
         "--audio-dir", type=Path, required=True, help="Read-only corpus audio directory")
     parser.add_argument("--ingestion-dir", type=Path, required=True, help="Reference-script root")
+    parser.add_argument("--references", type=Path,
+                        help="Explicit source-script JSONL with id/guion for historical manifests")
+    parser.add_argument("--audio-path-field",
+                        help="Manifest audio path column relative to --audio-dir; no fallback")
     parser.add_argument(
         "--audio-extension", default=".aac", help="Original audio suffix (default .aac)")
     parser.add_argument(
@@ -174,11 +183,8 @@ def main(argv=None) -> int:
     metadata = {"evaluation_kind": args.evaluation_kind, "python_version": sys.version,
                 "platform": platform.platform(), "moneda_contexto": MONEDA,
                 "git_revs": [git_state(repo) for repo in [backend, *args.repo]]}
-    with args.manifest.open(encoding="utf-8", newline="") as stream:
-        manifest = list(csv.DictReader(stream))
-    ids = [row["id"] for row in manifest]
-    if len(ids) != len(set(ids)):
-        raise ValueError("Manifest contains duplicate case IDs")
+    manifest = read_manifest(args.manifest)
+    references = read_references(args.references)
     service, adapter, projector, runtime_metadata = load_runtime()
     metadata.update(runtime_metadata)
     summary = args.output_dir / "00_RESUMEN"
@@ -190,13 +196,20 @@ def main(argv=None) -> int:
     for row in manifest:
         case_id = row["id"]
         capture_id = row.get("capture_id") or None
-        audio = evaluate_audio(case_id, args.audio_dir / (case_id + args.audio_extension),
-                               service, adapter, projector, capture_id=capture_id)
         try:
-            reference = (args.ingestion_dir / row["ruta_guion"]).read_text(encoding="utf-8").strip()
+            audio_path = select_audio(
+                row, args.audio_dir, args.audio_extension, args.audio_path_field)
+            audio = evaluate_audio(case_id, audio_path, service, adapter, projector,
+                                   capture_id=capture_id)
+        except Exception as exc:
+            audio = base_record(case_id, "A_AUDIO_REAL", capture_id=capture_id)
+            audio["errors"].append(error("asr", exc))
+        try:
+            reference, reference_metadata = read_script(row, args.ingestion_dir, references)
             text = evaluate_text(case_id, reference, adapter, projector, mode="B_GUION_ORIGINAL",
                                  capture_id=capture_id)
             text["guion_original"] = reference
+            text["reference"] = reference_metadata
         except Exception as exc:
             text = base_record(case_id, "B_GUION_ORIGINAL", capture_id=capture_id)
             text["errors"].append(error("reference", exc))

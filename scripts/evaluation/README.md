@@ -68,3 +68,75 @@ PYTHONPATH=. python -m pytest tests/test_integral_evaluation.py -q
 Tests disable inherited database fixtures and use the installed `AsrService` with
 synthetic WAV and fake transcriber segments. No ASR model, database or production
 service is started. Real acoustic quality requires a separate controlled run.
+
+## Historical manifest adapter
+
+The runner accepts UTF-8 BOM and semicolon historical manifests as well as the
+existing comma-delimited lote02 schema. Select nested original audio explicitly;
+there is no silent WAV/AAC switch:
+
+```bash
+python scripts/evaluation/run_eval_a_b.py \
+  --manifest /path/to/historical/manifiesto.csv \
+  --audio-dir /path/to/historical \
+  --audio-path-field ruta_audio_esperada \
+  --ingestion-dir /path/to/historical \
+  --references /path/to/historical/referencias/guiones_referencia_pregrabacion.jsonl \
+  --output-dir /path/to/results/historical-corrected-001 \
+  --evaluation-kind corrected
+```
+
+`--audio-path-field ruta_audio_compatible_asr` instead selects the declared WAV;
+missing WAV remains an ASR failure even when AAC is available. Without that option,
+the existing flat `<case_id><audio-extension>` lookup remains unchanged. A selected
+column must exist and paths must stay within the declared audio root.
+
+`ruta_guion` remains authoritative when present. Historical rows without it require
+explicit `--references` JSONL containing `id` and `guion`; the tool never guesses a
+script location from category labels. Both are **source scripts**, exported with
+`speech_verified: false`, not human-verified spoken transcripts or GOLD. Historical
+`estado` fields and prior model outputs do not establish listening verification.
+
+## Inventory declared evidence before an expensive run
+
+`inventory_inputs.py` uses only the standard library. It hashes selected regular
+files without running ASR/NLP, Django, conversion, or services. Choose roots first;
+no default root scan occurs. Output must be a new JSON file in an existing directory
+outside the input roots:
+
+```bash
+python scripts/evaluation/inventory_inputs.py \
+  --root historical=/path/to/historical-corpus \
+  --root lote02=/path/to/lote02-audio \
+  --manifest /path/to/historical-corpus/manifiesto.csv \
+  --manifest /path/to/lote02-ingestion/manifiesto.csv \
+  --reference /path/to/historical-corpus/referencias \
+  --model /path/to/regular-model-files \
+  --wheel /path/to/package.whl \
+  --catalog /path/to/catalog.json \
+  --config /path/to/safe-model-config.json \
+  --output /path/to/results/input-inventory-001.json
+```
+
+- Repeat every input option as needed. Root selections hash audio, text references,
+  scripts and listed configuration/model/package extensions; explicit single files
+  may have other extensions. Manifest files are hashed automatically.
+- Every hashed selection retains its group, root, path, byte size and SHA-256.
+  Hash duplicates retain every path: they are copies, **not merged corpus cases**.
+  Repeated selection of the same path alone is not reported as duplicate copies.
+- Each manifest stays independently scoped. Every ID reports declared paths relative
+  to its manifest directory, their availability, and matching audio filenames across
+  selected roots. Filename matches are discovery only, not proof of association.
+  Missing WAV is reported independently of available AAC. No audio is synthesized.
+- Hidden credential/environment locations, private key extensions, dependency/cache
+  trees and `.git` are excluded. Do not supply credential-bearing configuration.
+  Safe config/catalog files are hashed, not exported as plaintext.
+- Symlinks are **not followed**. HuggingFace snapshots may therefore report skipped
+  model symlinks; explicitly select the resolved regular files/blobs instead. Missing
+  paths, symlinks and unreadable/changed inputs remain visible as skipped/errors.
+- JSON publication is atomic and exclusive. Existing output is never overwritten.
+  Exit `1` means errors or skipped selected files; missing manifest-declared audio
+  is recorded in the reconciliation even when the inventory itself exits `0`.
+- `total_selected_bytes` counts selections, including the same file selected under
+  multiple roles; it is not deduplicated disk usage. No acoustic accuracy or complete
+  machine-wide coverage is claimed by an inventory.
