@@ -25,6 +25,7 @@ staticfiles/
 
 # Celery
 celerybeat-schedule
+celerybeat-schedule.db*
 celerybeat.pid
 /.test-media/
 /.audio-temporal/
