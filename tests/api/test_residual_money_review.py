@@ -1,10 +1,14 @@
-"""Quantity-one monetary suggestions use the existing trusted human review."""
+"""Current inferred prices and historical trusted review packets stay distinguishable."""
 
+import json
+from copy import deepcopy
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
 
 from apps.capturas.models import IntentoCaptura
+from apps.capturas.nlp.adapter import AdaptadorNLP
 from apps.capturas.pipeline import procesar_intento
 from apps.proformas.models import EspecificacionMueble, Proforma
 from tests.api.test_ap3_proformas_integrales import payload_integral
@@ -28,7 +32,11 @@ def test_price_suggestion_is_useful_but_not_spoken_mode(intake, text, amount):
     result = review(intake, text)
     proposal = result["propuesta_configurador"]
     assert proposal["comercial"]["precio_unitario"] == amount
-    assert any(p["codigo"] == "PRECIO_AMBIGUO" for p in proposal["pendientes"])
+    assert not any(p["codigo"] == "PRECIO_AMBIGUO" for p in proposal["pendientes"])
+    assert any(
+        c["label"] == "PRECIO_EQUIVALENTE" and c["decision"] == "ACCEPTED"
+        for c in result["candidatos"]
+    )
     assert not any(p["codigo"] == "TOTAL_NEGOCIADO" for p in proposal["pendientes"])
 
 
@@ -42,7 +50,22 @@ def test_price_suggestion_is_useful_but_not_spoken_mode(intake, text, amount):
         ("999", "500.00", "corregido", False),
     ],
 )
-def test_saved_confirmation_is_bound_to_server_suggestion(intake, original, final, state, accepted):
+def test_saved_confirmation_is_bound_to_server_suggestion(
+    intake, original, final, state, accepted, monkeypatch
+):
+    # Actual0.1.35 output, captured once as a static historical-contract fixture.
+    # Do not regenerate a pending from the current now-unambiguous extractor.
+    legacy = json.loads(
+        (Path(__file__).parents[1] / "fixtures/quantity_one_review_0135.json").read_text()
+    )
+
+    def historical_result(self, **kwargs):
+        assert kwargs["texto"] == legacy["text_original"]
+        raw = deepcopy(legacy)
+        raw["request_id"] = kwargs["solicitud_id"]
+        return self.transformar(raw)
+
+    monkeypatch.setattr(AdaptadorNLP, "extraer", historical_result)
     data = entry("Una mesa de 500 bolivianos")
     received = intake.post("/api/v1/capturas/asistidas/", data, format="json")
     assert received.status_code == 202

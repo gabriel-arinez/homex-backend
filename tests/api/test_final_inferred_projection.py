@@ -89,6 +89,14 @@ def test_ambiguous_complete_amount_stays_reviewable_not_explicit(intake, text, a
     result = review(intake, text)
     proposal = result["propuesta_configurador"]
     assert proposal["comercial"]["precio_unitario"] == (f"{amount}.00" if equivalent else None)
+    if equivalent:
+        assert not any(p["codigo"] == "PRECIO_AMBIGUO" for p in proposal["pendientes"])
+        assert not any(p["codigo"] == "TOTAL_NEGOCIADO" for p in proposal["pendientes"])
+        assert any(
+            c["label"] == "PRECIO_EQUIVALENTE" and c["decision"] == "ACCEPTED"
+            for c in result["candidatos"]
+        )
+        return
     pending = next(p for p in proposal["pendientes"] if p["codigo"] == "PRECIO_AMBIGUO")
     assert amount in pending["mensaje"]
     assert ("equivalencia" in pending["mensaje"].lower()) is equivalent

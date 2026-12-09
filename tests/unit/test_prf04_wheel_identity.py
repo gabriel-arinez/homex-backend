@@ -63,10 +63,10 @@ def test_report_identifies_the_actual_installed_wheel(verifier, tmp_path):
     verifier.verify(output, "test")
     report = json.loads(output.read_text())
     assert (
-        report["wheel_sha256"] == "6cfdc8367eda32a6b20c4580db874a719fc18f074868c04a34fc9380803ed8e7"
+        report["wheel_sha256"] == "0de0bee4cea546ed48c809b8afc2b4173093c75531fe8899c1a987b70a27257e"
     )
-    assert report["nlp_artifact"]["distribution_version"] == "0.1.35"
-    assert report["nlp_artifact"]["module_version"] == "0.1.35"
+    assert report["nlp_artifact"]["distribution_version"] == "0.1.37"
+    assert report["nlp_artifact"]["module_version"] == "0.1.37"
     assert report["nlp_artifact"]["verified_files"] > 10
     assert report["nlp_artifact"]["module_origin"].endswith("homex_nlp/__init__.py")
 

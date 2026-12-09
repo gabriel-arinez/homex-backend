@@ -1,0 +1,84 @@
+{
+  "schema_version": "1.0",
+  "request_id": "legacy-price-fixture-0135",
+  "status": "REQUIRES_REVIEW",
+  "text_original": "Una mesa de 500 bolivianos",
+  "item_proposal": {
+    "item_type": "MUEBLE_MEDIDA",
+    "name": "mesa",
+    "furniture_type_candidate": "mesa",
+    "quantity": 1,
+    "components": [],
+    "dimensions": [],
+    "thicknesses": [],
+    "primary_color": null,
+    "secondary_color": null,
+    "accessories": [],
+    "price": null,
+    "observations": null,
+    "unresolved": [
+      "c3"
+    ]
+  },
+  "proposed_item_count": 1,
+  "candidates": [
+    {
+      "candidate_id": "c1",
+      "label": "PRODUCTO",
+      "start": 4,
+      "end": 8,
+      "text": "mesa",
+      "source": "RULE",
+      "normalized_value": null,
+      "component_ref": null,
+      "decision": "ACCEPTED",
+      "reason": null
+    },
+    {
+      "candidate_id": "c2",
+      "label": "CANTIDAD",
+      "start": 0,
+      "end": 3,
+      "text": "Una",
+      "source": "RULE",
+      "normalized_value": 1,
+      "component_ref": null,
+      "decision": "ACCEPTED",
+      "reason": null
+    },
+    {
+      "candidate_id": "c3",
+      "label": "PRECIO_AMBIGUO",
+      "start": 12,
+      "end": 15,
+      "text": "500",
+      "source": "RULE",
+      "normalized_value": "500",
+      "component_ref": null,
+      "decision": "UNRESOLVED",
+      "reason": "Inferred unit/total arithmetic equivalence for explicit quantity one; confirm price mode"
+    }
+  ],
+  "warnings": [
+    {
+      "code": "RULES_ONLY_MODE",
+      "path": "",
+      "severity": "INFO",
+      "message": "Extracción determinística sin modelo NER."
+    },
+    {
+      "code": "REQUIRED_FIELD_MISSING",
+      "path": "/item_proposal/price",
+      "severity": "REVIEW",
+      "message": "Se dictó el importe 500.00 BOB; aclare si es total o precio unitario."
+    }
+  ],
+  "engine": {
+    "mode": "RULES_ONLY",
+    "model_version": null,
+    "rules_version": "prf04-rules-context-5",
+    "normalization_version": "1.0"
+  },
+  "error": null,
+  "latency_nlp_ms": 131
+}
