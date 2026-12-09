@@ -1,4 +1,5 @@
 """Evaluator contract tests without database or model initialization."""
+
 import json
 import subprocess
 import sys
@@ -39,8 +40,9 @@ class Adapter:
     def extraer(self, **kwargs):
         self.calls.append(kwargs)
         return SimpleNamespace(
-            resultado_original={"candidates": [
-                {"candidate_id": "c15", "case_id": "collision", "label": "TYPE"}]},
+            resultado_original={
+                "candidates": [{"candidate_id": "c15", "case_id": "collision", "label": "TYPE"}]
+            },
             latencia_nlp_ms=2,
         )
 
@@ -77,7 +79,8 @@ def test_effective_service_preserves_audio_and_metadata(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "kind", ["invalid_suffix", "too_large", "empty", "missing", "symlink", "inference"])
+    "kind", ["invalid_suffix", "too_large", "empty", "missing", "symlink", "inference"]
+)
 def test_service_failure_is_explicit_without_nlp_fallback(tmp_path, kind):
     audio = wav_file(tmp_path)
     service = AsrService(Transcriber(), max_bytes=1 if kind == "too_large" else 25000000)
@@ -92,9 +95,11 @@ def test_service_failure_is_explicit_without_nlp_fallback(tmp_path, kind):
         link.symlink_to(audio)
         audio = link
     elif kind == "inference":
+
         class Broken(Transcriber):
             def transcribe(self, path):
                 raise RuntimeError("model failed")
+
         service = AsrService(Broken())
     adapter = Adapter()
     record = evaluation.evaluate_audio("case", audio, service, adapter, project)
@@ -117,7 +122,8 @@ def test_evaluation_identity_never_fabricates_source_capture():
 
 def test_explicit_source_capture_is_preserved():
     record = evaluation.evaluate_text(
-        "case", "text", Adapter(), project, mode="B_GUION_ORIGINAL", capture_id="source-42")
+        "case", "text", Adapter(), project, mode="B_GUION_ORIGINAL", capture_id="source-42"
+    )
     assert record["capture_id"] == "source-42"
     assert record["request"]["solicitud_id"] == record["evaluation_id"] != "source-42"
 
@@ -140,11 +146,15 @@ def test_export_ids_cannot_overwrite_parent_identity():
 def test_stage_errors_are_recorded(stage):
     def broken(*args, **kwargs):
         raise ValueError("failed")
+
     adapter = Adapter()
     if stage == "nlp":
         adapter.extraer = broken
     record = evaluation.evaluate_text(
-        "case", "text", adapter, broken if stage == "projection" else project,
+        "case",
+        "text",
+        adapter,
+        broken if stage == "projection" else project,
         mode="B_GUION_ORIGINAL",
     )
     assert record["errors"][0]["stage"] == stage
@@ -153,14 +163,26 @@ def test_stage_errors_are_recorded(stage):
 def test_output_refuses_existing_directory_before_loading_runtime(tmp_path, monkeypatch):
     monkeypatch.setattr(evaluation, "load_runtime", lambda: pytest.fail("runtime initialized"))
     with pytest.raises(FileExistsError):
-        evaluation.main(["--output-dir", str(tmp_path), "--manifest", "missing",
-                         "--audio-dir", "missing", "--ingestion-dir", "missing",
-                         "--evaluation-kind", "corrected"])
+        evaluation.main(
+            [
+                "--output-dir",
+                str(tmp_path),
+                "--manifest",
+                "missing",
+                "--audio-dir",
+                "missing",
+                "--ingestion-dir",
+                "missing",
+                "--evaluation-kind",
+                "corrected",
+            ]
+        )
 
 
 def test_cli_help_and_no_import_side_effects():
-    result = subprocess.run([sys.executable, str(Path(evaluation.__file__)), "--help"],
-                            capture_output=True, text=True)
+    result = subprocess.run(
+        [sys.executable, str(Path(evaluation.__file__)), "--help"], capture_output=True, text=True
+    )
     assert result.returncode == 0
     assert "--evaluation-kind" in result.stdout
     assert "--manifest" in result.stdout
@@ -179,15 +201,31 @@ def test_failed_run_returns_nonzero_and_writes_separate_streams(tmp_path, monkey
     source = tmp_path / "input"
     source.mkdir()
     manifest = source / "manifest.csv"
-    manifest.write_text("id,ruta_guion,titulo,categoria,capture_id\n"
-                        f"case,reference.txt,Title,Desk,{capture_id or ''}\n")
+    manifest.write_text(
+        "id,ruta_guion,titulo,categoria,capture_id\n"
+        f"case,reference.txt,Title,Desk,{capture_id or ''}\n"
+    )
     (source / "reference.txt").write_text("Un escritorio")
-    monkeypatch.setattr(evaluation, "load_runtime", lambda: (
-        AsrService(Transcriber()), Adapter(), project, {"test": True}))
+    monkeypatch.setattr(
+        evaluation,
+        "load_runtime",
+        lambda: (AsrService(Transcriber()), Adapter(), project, {"test": True}),
+    )
     output = tmp_path / "corrected"
-    code = evaluation.main(["--output-dir", str(output), "--manifest", str(manifest),
-                            "--audio-dir", str(source), "--ingestion-dir", str(source),
-                            "--evaluation-kind", "corrected"])
+    code = evaluation.main(
+        [
+            "--output-dir",
+            str(output),
+            "--manifest",
+            str(manifest),
+            "--audio-dir",
+            str(source),
+            "--ingestion-dir",
+            str(source),
+            "--evaluation-kind",
+            "corrected",
+        ]
+    )
     assert code == 1
     audio = json.loads((output / "01_AUDIO_REAL/resultados_completos.jsonl").read_text())
     text = json.loads((output / "02_GUIONES_ORIGINALES/resultados_completos.jsonl").read_text())

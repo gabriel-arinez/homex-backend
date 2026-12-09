@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Run explicitly separated effective-ASR and reference-text evaluations."""
+
 from __future__ import annotations
 
 import argparse
@@ -21,35 +22,55 @@ else:
 
 MONEDA = "BOB"
 CONTROLS = [
-    ('CTRL-01_CANT_1_SIN_MOD',
-     'Un escritorio de melamina de 120 cm de ancho, precio 1500 bolivianos.'),
-    ('CTRL-02_CANT_3_SIN_MOD',
-     'Tres escritorios de melamina de 120 cm de ancho, precio 1500 bolivianos.'),
-    ('CTRL-03_CANT_3_UNITARIO',
-     'Tres escritorios de melamina de 120 cm de ancho, precio unitario 1500 bolivianos.'),
-    ('CTRL-04_CANT_3_TOTAL',
-     'Tres escritorios de melamina de 120 cm de ancho, precio total 4500 bolivianos.'),
-    ('CTRL-05_DESCUENTO',
-     'Un estante de melamina de 180 cm de alto, precio 2000 bolivianos '
-     'con descuento del 10 por ciento.'),
-    ('CTRL-06_MONEDA_USD_EN_BOB',
-     'Una credenza de 150 cm de ancho, precio 300 dólares.'),
-    ('CTRL-07_DIM_INFERIDA_VS_EXP',
-     'Una mesa de 1.20 de ancho, 75 centímetros de alto y 60 de profundidad.'),
-    ('CTRL-08_GARANTIA_ENTREGA',
-     'Un ropero de melamina de 18 mm, entrega en 10 días, instalación incluida, '
-     'garantía de un año, precio 3200 bolivianos.'),
-    ('CTRL-09_MUEBLE_FUERA_CATALOGO',
-     'Una pérgola de madera tajibo de 3 metros por 4 metros, precio 8500 bolivianos.'),
+    (
+        "CTRL-01_CANT_1_SIN_MOD",
+        "Un escritorio de melamina de 120 cm de ancho, precio 1500 bolivianos.",
+    ),
+    (
+        "CTRL-02_CANT_3_SIN_MOD",
+        "Tres escritorios de melamina de 120 cm de ancho, precio 1500 bolivianos.",
+    ),
+    (
+        "CTRL-03_CANT_3_UNITARIO",
+        "Tres escritorios de melamina de 120 cm de ancho, precio unitario 1500 bolivianos.",
+    ),
+    (
+        "CTRL-04_CANT_3_TOTAL",
+        "Tres escritorios de melamina de 120 cm de ancho, precio total 4500 bolivianos.",
+    ),
+    (
+        "CTRL-05_DESCUENTO",
+        "Un estante de melamina de 180 cm de alto, precio 2000 bolivianos "
+        "con descuento del 10 por ciento.",
+    ),
+    ("CTRL-06_MONEDA_USD_EN_BOB", "Una credenza de 150 cm de ancho, precio 300 dólares."),
+    (
+        "CTRL-07_DIM_INFERIDA_VS_EXP",
+        "Una mesa de 1.20 de ancho, 75 centímetros de alto y 60 de profundidad.",
+    ),
+    (
+        "CTRL-08_GARANTIA_ENTREGA",
+        "Un ropero de melamina de 18 mm, entrega en 10 días, instalación incluida, "
+        "garantía de un año, precio 3200 bolivianos.",
+    ),
+    (
+        "CTRL-09_MUEBLE_FUERA_CATALOGO",
+        "Una pérgola de madera tajibo de 3 metros por 4 metros, precio 8500 bolivianos.",
+    ),
 ]
 
 
 def git_state(repo: Path) -> dict:
     """Record the exact revision and dirty state, not an ambiguous describe tag."""
+
     def git(*args):
         return subprocess.check_output(["git", "-C", str(repo), *args], text=True).strip()
-    return {"path": str(repo.resolve()), "commit": git("rev-parse", "HEAD"),
-            "status_porcelain": git("status", "--porcelain=v1", "--untracked-files=all")}
+
+    return {
+        "path": str(repo.resolve()),
+        "commit": git("rev-parse", "HEAD"),
+        "status_porcelain": git("status", "--porcelain=v1", "--untracked-files=all"),
+    }
 
 
 def error(stage: str, exc: Exception) -> dict:
@@ -61,9 +82,16 @@ def error(stage: str, exc: Exception) -> dict:
 
 
 def base_record(case_id: str, mode: str, *, capture_id: str | None = None) -> dict:
-    return {"case_id": case_id, "capture_id": capture_id, "evaluation_id": str(uuid4()),
-            "modo": mode, "asr": None, "resultado_nlp": None,
-            "proyeccion_backend": None, "errors": []}
+    return {
+        "case_id": case_id,
+        "capture_id": capture_id,
+        "evaluation_id": str(uuid4()),
+        "modo": mode,
+        "asr": None,
+        "resultado_nlp": None,
+        "proyeccion_backend": None,
+        "errors": [],
+    }
 
 
 def run_nlp(record: dict, text: str, adapter, projector) -> dict:
@@ -89,13 +117,15 @@ def run_nlp(record: dict, text: str, adapter, projector) -> dict:
     return record
 
 
-def evaluate_text(case_id: str, text: str, adapter, projector, *, mode: str,
-                  capture_id: str | None = None) -> dict:
+def evaluate_text(
+    case_id: str, text: str, adapter, projector, *, mode: str, capture_id: str | None = None
+) -> dict:
     return run_nlp(base_record(case_id, mode, capture_id=capture_id), text, adapter, projector)
 
 
-def evaluate_audio(case_id: str, audio: Path, service, adapter, projector, *,
-                   capture_id: str | None = None) -> dict:
+def evaluate_audio(
+    case_id: str, audio: Path, service, adapter, projector, *, capture_id: str | None = None
+) -> dict:
     record = base_record(case_id, "A_AUDIO_REAL", capture_id=capture_id)
     record["audio_path"] = str(audio)
     try:
@@ -122,8 +152,14 @@ def export_entities(record: dict) -> tuple[list, list]:
         for item in items:
             payload = {key: value for key, value in item.items() if key != "id"}
             # Payload cannot overwrite either the capture or the corpus identity.
-            rows.append({**payload, **identity, id_key: item.get(id_key, item.get("id")),
-                         "source_entity": dict(item)})
+            rows.append(
+                {
+                    **payload,
+                    **identity,
+                    id_key: item.get(id_key, item.get("id")),
+                    "source_entity": dict(item),
+                }
+            )
         return rows
 
     candidates = (record.get("resultado_nlp") or {}).get("candidates", [])
@@ -151,38 +187,67 @@ def load_runtime():
     from apps.capturas.nlp.adapter import AdaptadorNLP
     from apps.capturas.proyeccion_prf03 import proyectar
 
-    metadata = {"homex_nlp_version": homex_nlp.__version__, "asr": {
-        "model_path": str(settings.HOMEX_ASR_MODEL_PATH),
-        "device": settings.HOMEX_ASR_DEVICE, "compute_type": settings.HOMEX_ASR_COMPUTE_TYPE}}
+    metadata = {
+        "homex_nlp_version": homex_nlp.__version__,
+        "asr": {
+            "model_path": str(settings.HOMEX_ASR_MODEL_PATH),
+            "device": settings.HOMEX_ASR_DEVICE,
+            "compute_type": settings.HOMEX_ASR_COMPUTE_TYPE,
+        },
+    }
     return construir_servicio_asr(), AdaptadorNLP(), proyectar, metadata
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--manifest", type=Path, required=True,
-                        help="Comma/semicolon CSV with id; ruta_guion or explicit --references")
     parser.add_argument(
-        "--audio-dir", type=Path, required=True, help="Read-only corpus audio directory")
+        "--manifest",
+        type=Path,
+        required=True,
+        help="Comma/semicolon CSV with id; ruta_guion or explicit --references",
+    )
+    parser.add_argument(
+        "--audio-dir", type=Path, required=True, help="Read-only corpus audio directory"
+    )
     parser.add_argument("--ingestion-dir", type=Path, required=True, help="Reference-script root")
-    parser.add_argument("--references", type=Path,
-                        help="Explicit source-script JSONL with id/guion for historical manifests")
-    parser.add_argument("--audio-path-field",
-                        help="Manifest audio path column relative to --audio-dir; no fallback")
     parser.add_argument(
-        "--audio-extension", default=".aac", help="Original audio suffix (default .aac)")
+        "--references",
+        type=Path,
+        help="Explicit source-script JSONL with id/guion for historical manifests",
+    )
     parser.add_argument(
-        "--output-dir", type=Path, required=True, help="New directory; never overwritten")
-    parser.add_argument("--evaluation-kind", choices=["corrected", "new"], required=True,
-                        help="Keep archived original evaluations outside this output")
-    parser.add_argument("--repo", action="append", type=Path, default=[],
-                        help="Additional repository revision/status to record; repeatable")
+        "--audio-path-field", help="Manifest audio path column relative to --audio-dir; no fallback"
+    )
+    parser.add_argument(
+        "--audio-extension", default=".aac", help="Original audio suffix (default .aac)"
+    )
+    parser.add_argument(
+        "--output-dir", type=Path, required=True, help="New directory; never overwritten"
+    )
+    parser.add_argument(
+        "--evaluation-kind",
+        choices=["corrected", "new"],
+        required=True,
+        help="Keep archived original evaluations outside this output",
+    )
+    parser.add_argument(
+        "--repo",
+        action="append",
+        type=Path,
+        default=[],
+        help="Additional repository revision/status to record; repeatable",
+    )
     args = parser.parse_args(argv)
     # Exclusive directory creation is intentional, even for an existing empty directory.
     args.output_dir.mkdir(parents=True, exist_ok=False)
     backend = Path(__file__).resolve().parents[2]
-    metadata = {"evaluation_kind": args.evaluation_kind, "python_version": sys.version,
-                "platform": platform.platform(), "moneda_contexto": MONEDA,
-                "git_revs": [git_state(repo) for repo in [backend, *args.repo]]}
+    metadata = {
+        "evaluation_kind": args.evaluation_kind,
+        "python_version": sys.version,
+        "platform": platform.platform(),
+        "moneda_contexto": MONEDA,
+        "git_revs": [git_state(repo) for repo in [backend, *args.repo]],
+    }
     manifest = read_manifest(args.manifest)
     references = read_references(args.references)
     service, adapter, projector, runtime_metadata = load_runtime()
@@ -190,7 +255,8 @@ def main(argv=None) -> int:
     summary = args.output_dir / "00_RESUMEN"
     summary.mkdir()
     (summary / "ENTORNO_Y_VERSIONES.json").write_text(
-        json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
+        json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     shutil.copyfile(args.manifest, summary / "INVENTARIO_CORPUS.csv")
     audio_rows, text_rows, candidate_rows, pending_rows = [], [], [], []
     for row in manifest:
@@ -198,16 +264,24 @@ def main(argv=None) -> int:
         capture_id = row.get("capture_id") or None
         try:
             audio_path = select_audio(
-                row, args.audio_dir, args.audio_extension, args.audio_path_field)
-            audio = evaluate_audio(case_id, audio_path, service, adapter, projector,
-                                   capture_id=capture_id)
+                row, args.audio_dir, args.audio_extension, args.audio_path_field
+            )
+            audio = evaluate_audio(
+                case_id, audio_path, service, adapter, projector, capture_id=capture_id
+            )
         except Exception as exc:
             audio = base_record(case_id, "A_AUDIO_REAL", capture_id=capture_id)
             audio["errors"].append(error("asr", exc))
         try:
             reference, reference_metadata = read_script(row, args.ingestion_dir, references)
-            text = evaluate_text(case_id, reference, adapter, projector, mode="B_GUION_ORIGINAL",
-                                 capture_id=capture_id)
+            text = evaluate_text(
+                case_id,
+                reference,
+                adapter,
+                projector,
+                mode="B_GUION_ORIGINAL",
+                capture_id=capture_id,
+            )
             text["guion_original"] = reference
             text["reference"] = reference_metadata
         except Exception as exc:
@@ -219,13 +293,15 @@ def main(argv=None) -> int:
             candidates, pending = export_entities(record)
             candidate_rows.extend(candidates)
             pending_rows.extend(pending)
-    controls = [evaluate_text(cid, text, adapter, projector, mode="CONTROL")
-                for cid, text in CONTROLS]
+    controls = [
+        evaluate_text(cid, text, adapter, projector, mode="CONTROL") for cid, text in CONTROLS
+    ]
     streams = {
         "01_AUDIO_REAL/resultados_completos.jsonl": audio_rows,
         "01_AUDIO_REAL/transcripciones_asr.jsonl": [
             {key: row[key] for key in ("case_id", "capture_id", "evaluation_id", "asr", "errors")}
-            for row in audio_rows],
+            for row in audio_rows
+        ],
         "02_GUIONES_ORIGINALES/resultados_completos.jsonl": text_rows,
         "04_CLASIFICACION/candidatos_completos.jsonl": candidate_rows,
         "05_PROYECCION_BACKEND/pendientes_completos.jsonl": pending_rows,

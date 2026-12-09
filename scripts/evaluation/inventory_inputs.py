@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Hash explicitly selected local evidence without inference or input mutation."""
+
 from __future__ import annotations
 
 import argparse
@@ -13,17 +14,53 @@ from collections import defaultdict
 from pathlib import Path
 
 AUDIO = {".aac", ".wav", ".mp3", ".m4a", ".ogg", ".flac", ".webm", ".mp4"}
-SELECTED = AUDIO | {".txt", ".md", ".json", ".jsonl", ".csv", ".py", ".ts", ".js",
-                    ".sh", ".yaml", ".yml", ".toml", ".bin", ".whl", ".ps1", ".cmd"}
-PATH_FIELDS = ("ruta_audio_esperada", "ruta_audio_compatible_asr", "ruta_aac", "ruta_wav",
-               "ruta_guion")
+SELECTED = AUDIO | {
+    ".txt",
+    ".md",
+    ".json",
+    ".jsonl",
+    ".csv",
+    ".py",
+    ".ts",
+    ".js",
+    ".sh",
+    ".yaml",
+    ".yml",
+    ".toml",
+    ".bin",
+    ".whl",
+    ".ps1",
+    ".cmd",
+}
+PATH_FIELDS = (
+    "ruta_audio_esperada",
+    "ruta_audio_compatible_asr",
+    "ruta_aac",
+    "ruta_wav",
+    "ruta_guion",
+)
 
 
 def sensitive(path: Path) -> bool:
-    return any(part.startswith(".env") or part.lower() in {
-        ".ssh", ".aws", ".gnupg", "credentials", "secrets", "node_modules", ".git",
-        ".venv", "venv", "__pycache__", ".pytest_cache", ".ruff_cache",
-    } for part in path.parts) or path.suffix.lower() in {".pem", ".key", ".p12", ".pfx"}
+    return any(
+        part.startswith(".env")
+        or part.lower()
+        in {
+            ".ssh",
+            ".aws",
+            ".gnupg",
+            "credentials",
+            "secrets",
+            "node_modules",
+            ".git",
+            ".venv",
+            "venv",
+            "__pycache__",
+            ".pytest_cache",
+            ".ruff_cache",
+        }
+        for part in path.parts
+    ) or path.suffix.lower() in {".pem", ".key", ".p12", ".pfx"}
 
 
 def regular(path: Path) -> bool:
@@ -63,7 +100,8 @@ def read_references(path: Path | None) -> dict:
                 raise ValueError(f"Duplicate reference case ID: {case_id}")
             if not isinstance(row.get("guion"), str):
                 raise ValueError(
-                    "Reference JSONL requires id and guion, never audio text substitution")
+                    "Reference JSONL requires id and guion, never audio text substitution"
+                )
             references[case_id] = (row["guion"], path)
     return references
 
@@ -76,8 +114,11 @@ def read_script(row: dict, ingestion_root: Path, references: dict) -> tuple[str,
         text, path = references[row["id"]]
     else:
         raise ValueError("Historical manifest requires explicit --references JSONL with id/guion")
-    return text.strip(), {"path": str(path), "reference_kind": "source_script",
-                          "speech_verified": False}
+    return text.strip(), {
+        "path": str(path),
+        "reference_kind": "source_script",
+        "speech_verified": False,
+    }
 
 
 def select_audio(row: dict, audio_root: Path, extension: str, field: str | None) -> Path:
@@ -112,10 +153,17 @@ def build_inventory(roots: list[tuple[str, Path]], *, manifests=(), explicit=())
             after = path.stat()
             if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
                 raise ValueError("Input changed while hashing")
-            files.append({"group": group, "root": str(root), "path": str(path),
-                          "relative_path": str(path.relative_to(root)), "bytes": after.st_size,
-                          "sha256": digest, "kind": "audio" if path.suffix.lower() in AUDIO
-                          else "artifact"})
+            files.append(
+                {
+                    "group": group,
+                    "root": str(root),
+                    "path": str(path),
+                    "relative_path": str(path.relative_to(root)),
+                    "bytes": after.st_size,
+                    "sha256": digest,
+                    "kind": "audio" if path.suffix.lower() in AUDIO else "artifact",
+                }
+            )
         except (OSError, ValueError) as exc:
             errors.append({"path": str(path), "error": str(exc)})
 
@@ -131,9 +179,11 @@ def build_inventory(roots: list[tuple[str, Path]], *, manifests=(), explicit=())
             add(group, path.parent, path)
             continue
         for directory, directories, names in os.walk(path, followlinks=False):
-            directories[:] = sorted(d for d in directories
-                                    if not sensitive(Path(directory) / d)
-                                    and not (Path(directory) / d).is_symlink())
+            directories[:] = sorted(
+                d
+                for d in directories
+                if not sensitive(Path(directory) / d) and not (Path(directory) / d).is_symlink()
+            )
             for name in sorted(names):
                 child = Path(directory) / name
                 if child.suffix.lower() in SELECTED:
@@ -142,8 +192,11 @@ def build_inventory(roots: list[tuple[str, Path]], *, manifests=(), explicit=())
     for item in files:
         duplicates[item["sha256"]].append(item)
     # Repeated selection of one physical path is not a second copy.
-    groups = [{"sha256": digest, "copies": copies} for digest, copies in duplicates.items()
-              if len({item["path"] for item in copies}) > 1]
+    groups = [
+        {"sha256": digest, "copies": copies}
+        for digest, copies in duplicates.items()
+        if len({item["path"] for item in copies}) > 1
+    ]
     manifest_reports = []
     for path in manifests:
         cases = []
@@ -154,18 +207,33 @@ def build_inventory(roots: list[tuple[str, Path]], *, manifests=(), explicit=())
                     if row.get(field):
                         selected = within(path.parent, row[field])
                         declared[field] = {"path": str(selected), "available": regular(selected)}
-                matches = [item for item in files if item["kind"] == "audio"
-                           and Path(item["path"]).stem == row["id"]]
-                cases.append({"case_id": row["id"], "declared_paths": declared,
-                              "audio_filename_matches": matches,
-                              "reference_kind": "source_script", "speech_verified": False})
+                matches = [
+                    item
+                    for item in files
+                    if item["kind"] == "audio" and Path(item["path"]).stem == row["id"]
+                ]
+                cases.append(
+                    {
+                        "case_id": row["id"],
+                        "declared_paths": declared,
+                        "audio_filename_matches": matches,
+                        "reference_kind": "source_script",
+                        "speech_verified": False,
+                    }
+                )
             manifest_reports.append({"path": str(path), "cases": cases})
         except (OSError, ValueError) as exc:
             errors.append({"path": str(path), "error": str(exc)})
-    return {"schema": "homex-evidence-inventory/1", "files": files, "skipped": skipped,
-            "errors": errors, "duplicate_hashes": groups, "manifests": manifest_reports,
-            "policy": "Filename matches and byte duplicates do not merge cases or verify speech",
-            "total_selected_bytes": sum(item["bytes"] for item in files)}
+    return {
+        "schema": "homex-evidence-inventory/1",
+        "files": files,
+        "skipped": skipped,
+        "errors": errors,
+        "duplicate_hashes": groups,
+        "manifests": manifest_reports,
+        "policy": "Filename matches and byte duplicates do not merge cases or verify speech",
+        "total_selected_bytes": sum(item["bytes"] for item in files),
+    }
 
 
 def write_exclusive(path: Path, payload: dict) -> None:
@@ -179,15 +247,31 @@ def write_exclusive(path: Path, payload: dict) -> None:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", action="append", default=[], metavar="GROUP=PATH",
-                        help="Corpus/artifact root; repeatable; excludes private/cache trees")
+    parser.add_argument(
+        "--root",
+        action="append",
+        default=[],
+        metavar="GROUP=PATH",
+        help="Corpus/artifact root; repeatable; excludes private/cache trees",
+    )
     for name in ("model", "wheel", "catalog", "config", "reference"):
-        parser.add_argument(f"--{name}", type=Path, action="append", default=[],
-                            help="Explicit safe file/directory to hash; repeatable; no .env")
-    parser.add_argument("--manifest", type=Path, action="append", default=[],
-                        help="CSV manifest to reconcile against selected audio; repeatable")
-    parser.add_argument("--output", type=Path, required=True,
-                        help="New JSON file outside input roots")
+        parser.add_argument(
+            f"--{name}",
+            type=Path,
+            action="append",
+            default=[],
+            help="Explicit safe file/directory to hash; repeatable; no .env",
+        )
+    parser.add_argument(
+        "--manifest",
+        type=Path,
+        action="append",
+        default=[],
+        help="CSV manifest to reconcile against selected audio; repeatable",
+    )
+    parser.add_argument(
+        "--output", type=Path, required=True, help="New JSON file outside input roots"
+    )
     args = parser.parse_args(argv)
     if args.output.exists() or args.output.is_symlink():
         raise FileExistsError(args.output)
@@ -197,8 +281,11 @@ def main(argv=None) -> int:
         if not separator or not group or not raw:
             parser.error("--root requires GROUP=PATH")
         roots.append((group, Path(raw)))
-    explicit = [(name, path) for name in ("model", "wheel", "catalog", "config", "reference")
-                for path in getattr(args, name)]
+    explicit = [
+        (name, path)
+        for name in ("model", "wheel", "catalog", "config", "reference")
+        for path in getattr(args, name)
+    ]
     for _, path in [*roots, *explicit]:
         if path.is_dir() and args.output.resolve().is_relative_to(path.resolve()):
             raise ValueError("Output must be outside input roots")

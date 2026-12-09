@@ -1,4 +1,5 @@
 """Read-only evidence inventory and explicit historical schema adaptation."""
+
 import json
 
 import pytest
@@ -22,7 +23,9 @@ def test_historical_bom_semicolon_requires_explicit_script_reference(tmp_path):
     manifest.write_text(
         "\ufeffid;categoria;ruta_audio_esperada;ruta_audio_compatible_asr\n"
         "MP-0001;muebles_pedido;01_muebles_pedido/audios/MP-0001.aac;"
-        "01_muebles_pedido/audios_asr/MP-0001.wav\n", encoding="utf-8")
+        "01_muebles_pedido/audios_asr/MP-0001.wav\n",
+        encoding="utf-8",
+    )
     rows = inventory.read_manifest(manifest)
     assert rows[0]["id"] == "MP-0001"
     with pytest.raises(ValueError, match="references"):
@@ -62,8 +65,9 @@ def test_inventory_keeps_duplicate_copies_and_missing_wav_visible(tmp_path):
     (root / "script.txt").write_text("Read this")
     (root / ".env").write_text("DO_NOT_READ=true")
     manifest = root / "manifest.csv"
-    manifest.write_text("id,ruta_aac,ruta_wav,ruta_guion\n"
-                        "case,first/case.aac,first/case.wav,script.txt\n")
+    manifest.write_text(
+        "id,ruta_aac,ruta_wav,ruta_guion\ncase,first/case.aac,first/case.wav,script.txt\n"
+    )
     before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
     result = inventory.build_inventory([("historical", root)], manifests=[manifest])
     assert before == {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
@@ -92,8 +96,18 @@ def test_inventory_cli_is_exclusive_and_hashes_explicit_inputs(tmp_path):
     config = root / "safe-config.json"
     config.write_text("{}")
     output = tmp_path / "inventory.json"
-    args = ["--output", str(output), "--model", str(model), "--wheel", str(wheel),
-            "--catalog", str(catalog), "--config", str(config)]
+    args = [
+        "--output",
+        str(output),
+        "--model",
+        str(model),
+        "--wheel",
+        str(wheel),
+        "--catalog",
+        str(catalog),
+        "--config",
+        str(config),
+    ]
     assert inventory.main(args) == 0
     first = output.read_bytes()
     result = json.loads(first)
@@ -112,21 +126,39 @@ def test_historical_runner_preserves_separate_reference_stage(tmp_path, monkeypa
     manifest.write_text("\ufeffid;ruta_audio_esperada\nMP-0001;nested/MP-0001.aac\n")
     references = tmp_path / "reference.jsonl"
     references.write_text('{"id":"MP-0001","guion":"Dos mesas"}\n')
+
     class Adapter:
         def extraer(self, **kwargs):
             from types import SimpleNamespace
+
             return SimpleNamespace(resultado_original={"candidates": []}, latencia_nlp_ms=0)
+
     class Service:
         def transcribe(self, path):
             pytest.fail("Missing source must not invoke ASR")
+
     monkeypatch.setattr(
-        evaluation, "load_runtime", lambda: (Service(), Adapter(), lambda r: {}, {}))
+        evaluation, "load_runtime", lambda: (Service(), Adapter(), lambda r: {}, {})
+    )
     output = tmp_path / "evaluation"
-    code = evaluation.main([
-        "--manifest", str(manifest), "--audio-dir", str(tmp_path),
-        "--ingestion-dir", str(tmp_path), "--references", str(references),
-        "--audio-path-field", "ruta_audio_esperada", "--output-dir", str(output),
-        "--evaluation-kind", "corrected"])
+    code = evaluation.main(
+        [
+            "--manifest",
+            str(manifest),
+            "--audio-dir",
+            str(tmp_path),
+            "--ingestion-dir",
+            str(tmp_path),
+            "--references",
+            str(references),
+            "--audio-path-field",
+            "ruta_audio_esperada",
+            "--output-dir",
+            str(output),
+            "--evaluation-kind",
+            "corrected",
+        ]
+    )
     assert code == 1
     audio = json.loads((output / "01_AUDIO_REAL/resultados_completos.jsonl").read_text())
     text = json.loads((output / "02_GUIONES_ORIGINALES/resultados_completos.jsonl").read_text())
@@ -165,6 +197,7 @@ def test_manifest_datasets_are_not_merged_by_repeated_case_id(tmp_path):
     result = inventory.build_inventory(roots, manifests=manifests)
     assert len(result["manifests"]) == 2
     assert all(len(report["cases"]) == 1 for report in result["manifests"])
-    audio_copies = [group for group in result["duplicate_hashes"]
-                    if group["copies"][0]["kind"] == "audio"]
+    audio_copies = [
+        group for group in result["duplicate_hashes"] if group["copies"][0]["kind"] == "audio"
+    ]
     assert {copy["group"] for copy in audio_copies[0]["copies"]} == {"historical", "lote02"}
