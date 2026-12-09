@@ -299,8 +299,7 @@ def test_v14_captura_conserva_original_y_proyecta_color_sin_conflicto(contexto, 
     captura = Captura.objects.get(pk=respuesta.data["id"])
     intento = captura.intentocaptura_set.get(pk=intento_id)
     assert (
-        intento.resultado_raw["engine"]["rules_version"]
-        == "prf04-rules-context-9-accessory-material"
+        intento.resultado_raw["engine"]["rules_version"] == "prf04-rules-context-11-physical-frames"
     )
     assert intento.resultado_raw["text_original"] == entrada["texto"]
     assert Proforma.objects.count() == DetalleProforma.objects.count() == 0
