@@ -140,3 +140,42 @@ python scripts/evaluation/inventory_inputs.py \
 - `total_selected_bytes` counts selections, including the same file selected under
   multiple roles; it is not deduplicated disk usage. No acoustic accuracy or complete
   machine-wide coverage is claimed by an inventory.
+
+## Compare full records without inventing accuracy
+
+The stdlib-only comparison CLI reads **explicit JSONL inputs**, not archived flattened
+exports (whose spread `id` may have replaced the corpus identity). Keep the original,
+corrected and new experiment labels distinct:
+
+```bash
+python scripts/evaluation/build_comparisons_and_reports.py \
+  --left /path/to/original/01_AUDIO_REAL/resultados_completos.jsonl \
+  --left-label original-audio --left-kind original \
+  --right /path/to/corrected/01_AUDIO_REAL/resultados_completos.jsonl \
+  --right-label corrected-audio --right-kind corrected \
+  --output-dir /path/to/results/comparison-001
+```
+
+Repeat `--left` or `--right` to include additional full-record files. A case/capture
+key pairs only when unique on each side; repeated experiments remain ambiguous
+rather than being overwritten. Null captures stay null. Different explicit captures
+are unpaired. Pairing is input alignment, not proof that the same speech was used.
+Every record retains its file, physical line number, file SHA-256, label, declared
+kind and complete source payload. Labels describe provenance, not revalidation.
+
+`comparison.json` preserves full proposals, projections, observations and separate
+candidate/pending identity envelopes. Recognized type comes from
+`resultado_nlp.item_proposal.furniture_type_candidate`; available catalog identity
+comes from `proyeccion_backend.especificacion.tipo_mueble`. These are **different
+representations**, never fallback alternatives. Proposal agreement uses the complete
+`item_proposal`, not the nonexistent `resultado_nlp.proposal`. No category is created.
+
+Stage failures, disclosed original ASR fallback, abstentions (`NO_PROPOSAL`), missing
+stages and pending/evidence counts are operational observations, not precision.
+Agreement requires both non-null fields and available stages; null/null is unknown.
+Without aligned verified annotations, accuracy and WER remain unscored. Scripts are
+not verified speech. The separate human-confirmed price-fragment reference is **not
+consumed or aligned** by this tool: no price replacement, capture-wide GOLD, or
+case-ID-only scoring occurs. Both streams and all unrelated fields remain unscored.
+Output requires a new directory with an existing parent; no baseline is overwritten.
+`--help` and importing the module do not load Django or ASR models.
