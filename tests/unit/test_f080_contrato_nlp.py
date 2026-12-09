@@ -46,7 +46,7 @@ def test_importacion_no_inicializa_django_ni_escribe_archivos(tmp_path):
 
 
 def test_version_fijada_y_rules_only_funcionan():
-    assert homex_nlp.__version__ == "0.1.38"
+    assert homex_nlp.__version__ == "0.1.39"
     resultado = AdaptadorNLP().extraer(
         solicitud_id="backend-f080-001",
         texto="tres escritorios, total 100",
@@ -249,7 +249,7 @@ def test_contextual_color_choice_from_installed_wheel_preserves_literal(phrase):
     text = f"Un escritorio. {phrase}. Precio unitario 1500 bolivianos."
     result = AdaptadorNLP().extraer(solicitud_id="color-choice-wheel", texto=text, moneda="BOB")
     assert result.texto_original == text
-    assert result.motor["rules_version"] == "prf04-rules-context-8-color-choice"
+    assert result.motor["rules_version"] == "prf04-rules-context-9-accessory-material"
     assert any(
         c["label"] == "SELECCION_COLOR" and c["decision"] == "ACCEPTED" for c in result.candidatos
     )
@@ -257,3 +257,27 @@ def test_contextual_color_choice_from_installed_wheel_preserves_literal(phrase):
     assert all(c["text"] == text[c["start"] : c["end"]] for c in result.candidatos)
     assert result.propuesta.color_principal is None
     assert result.propuesta.precio["unit_price_input"] == "1500.00"
+
+
+@pytest.mark.parametrize("handle", ["jalador metálico", "tirador de aluminio"])
+def test_installed_handle_material_stays_with_accessory_not_door(handle):
+    text = f"Un gabinete de melamina con puerta de madera y {handle}."
+    result = AdaptadorNLP().extraer(solicitud_id="consumer-handle-scope", texto=text, moneda="BOB")
+    assert result.propuesta is not None
+    accessory = next(a for a in result.propuesta.accesorios if a["name"] == handle)
+    material = next(c for c in result.candidatos if c["label"] == "MATERIAL_ACCESORIO")
+    assert material["candidate_id"] in accessory["evidence_ids"]
+    assert material["component_ref"] is None
+    assert len(accessory["evidence_ids"]) == len(set(accessory["evidence_ids"]))
+    door = next(c for c in result.propuesta.componentes if c["name"] == "puerta")
+    assert any(
+        c["label"] == "MATERIAL"
+        and c["text"] == "madera"
+        and c["component_ref"] == door["component_id"]
+        for c in result.candidatos
+    )
+    assert any(
+        c["label"] == "MATERIAL" and c["text"] == "melamina" and c["component_ref"] is None
+        for c in result.candidatos
+    )
+    assert all(c["text"] == text[c["start"] : c["end"]] for c in result.candidatos)
