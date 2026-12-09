@@ -540,7 +540,7 @@ requires-dist = [
     { name = "djangorestframework-simplejwt", specifier = "==5.5.1" },
     { name = "drf-spectacular", specifier = "==0.29.0" },
     { name = "faster-whisper", marker = "extra == 'worker'", specifier = "==1.2.1" },
-    { name = "homex-nlp", path = "vendor/homex_nlp-0.1.37-py3-none-any.whl" },
+    { name = "homex-nlp", path = "vendor/homex_nlp-0.1.38-py3-none-any.whl" },
     { name = "openpyxl", specifier = ">=3.1.5" },
     { name = "pillow", specifier = "==13.0.0" },
     { name = "psycopg", extras = ["binary"], specifier = "==3.3.5" },
@@ -554,15 +554,15 @@ provides-extras = ["dev", "worker"]
 
 [[package]]
 name = "homex-nlp"
-version = "0.1.37"
-source = { path = "vendor/homex_nlp-0.1.37-py3-none-any.whl" }
+version = "0.1.38"
+source = { path = "vendor/homex_nlp-0.1.38-py3-none-any.whl" }
 dependencies = [
     { name = "click" },
     { name = "pydantic" },
     { name = "spacy" },
 ]
 wheels = [
-    { filename = "homex_nlp-0.1.37-py3-none-any.whl", hash = "sha256:0de0bee4cea546ed48c809b8afc2b4173093c75531fe8899c1a987b70a27257e" },
+    { filename = "homex_nlp-0.1.38-py3-none-any.whl", hash = "sha256:3e9152cee4c9ba7bb1e72ab3f40cd65778cc9b0d7d1e800deeb9d6da52bce274" },
 ]
 
 [package.metadata]

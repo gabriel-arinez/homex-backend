@@ -46,7 +46,7 @@ def test_importacion_no_inicializa_django_ni_escribe_archivos(tmp_path):
 
 
 def test_version_fijada_y_rules_only_funcionan():
-    assert homex_nlp.__version__ == "0.1.37"
+    assert homex_nlp.__version__ == "0.1.38"
     resultado = AdaptadorNLP().extraer(
         solicitud_id="backend-f080-001",
         texto="tres escritorios, total 100",
@@ -239,3 +239,21 @@ def test_component_scope_mutation_is_not_hidden_by_axis_value_assertions():
         assert {(d["component_ref"], d["axis"], d["value_mm"]) for d in mutated} == expected
     assert resultado.propuesta.dimensiones == original_dimensions
     assert resultado.resultado_original == original_evidence
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    ["colores. A elección", "color a elección sin garantía", "color a elección sin instalación"],
+)
+def test_contextual_color_choice_from_installed_wheel_preserves_literal(phrase):
+    text = f"Un escritorio. {phrase}. Precio unitario 1500 bolivianos."
+    result = AdaptadorNLP().extraer(solicitud_id="color-choice-wheel", texto=text, moneda="BOB")
+    assert result.texto_original == text
+    assert result.motor["rules_version"] == "prf04-rules-context-8-color-choice"
+    assert any(
+        c["label"] == "SELECCION_COLOR" and c["decision"] == "ACCEPTED" for c in result.candidatos
+    )
+    assert not any(c["label"] == "COLOR_NO_RESUELTO" for c in result.candidatos)
+    assert all(c["text"] == text[c["start"] : c["end"]] for c in result.candidatos)
+    assert result.propuesta.color_principal is None
+    assert result.propuesta.precio["unit_price_input"] == "1500.00"
